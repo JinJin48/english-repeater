@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Real US English</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<script>
+// Puter.jsは http(s) プロトコルでのみ動作する
+// file:/// で開いた時にエラーダイアログを出さないよう、プロトコル判定してから読み込む
+window.PUTER_AVAILABLE = (location.protocol === 'http:' || location.protocol === 'https:');
+if (window.PUTER_AVAILABLE) {
+  const s = document.createElement('script');
+  s.src = 'https://js.puter.com/v2/';
+  s.onerror = () => { window.PUTER_AVAILABLE = false; };
+  document.head.appendChild(s);
+}
+</script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: #0a0a0a;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  gap: 16px;
+}
+
+h1 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #555;
+}
+
+.tabs { display: flex; gap: 6px; }
+.tab {
+  padding: 7px 18px;
+  border-radius: 99px;
+  border: 1.5px solid #333;
+  background: transparent;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.tab:hover { border-color: #888; color: #ccc; }
+.tab.active { background: #f0c040; color: #000; border-color: #f0c040; }
+
+.card {
+  width: 100%;
+  max-width: 480px;
+  background: #1a1a1a;
+  border-radius: 20px;
+  border: 1px solid #2a2a2a;
+  box-shadow: 0 2px 24px rgba(0,0,0,0.4);
+  padding: 36px 32px;
+  cursor: pointer;
+  user-select: none;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.12s;
+}
+.card:active { transform: scale(0.985); }
+
+.lv-tag {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #555;
+  margin-bottom: 16px;
+}
+
+.sentence {
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: #f0c040;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.translation {
+  font-size: 0.82rem;
+  color: #fff;
+  font-weight: 300;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #2a2a2a;
+  line-height: 1.5;
+  display: block;
+}
+.translation.show { display: block; }
+
+.hint {
+  font-size: 0.68rem;
+  color: #444;
+  text-align: center;
+  margin-top: 14px;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+}
+.btn {
+  flex: 1;
+  padding: 13px;
+  border-radius: 12px;
+  border: 1.5px solid #2a2a2a;
+  background: #1a1a1a;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #aaa;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn:hover { background: #222; border-color: #444; color: #fff; }
+.btn.speak { background: #f0c040; color: #000; border-color: #f0c040; }
+.btn.speak:hover { background: #f5d060; }
+.btn.speak.playing { background: #e05a2b; border-color: #e05a2b; color: #fff; }
+.btn.edit-btn {
+  flex: 0 0 auto;
+  padding: 13px 16px;
+  font-size: 0.8rem;
+  color: #555;
+  border-color: #2a2a2a;
+}
+
+/* Speed */
+.speed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+}
+.speed-row label { font-size: 0.72rem; color: #555; letter-spacing: 1px; white-space: nowrap; }
+input[type=range] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 3px;
+  background: #2a2a2a;
+  border-radius: 99px;
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #f0c040;
+  cursor: pointer;
+}
+.speed-val { font-size: 0.78rem; color: #f0c040; font-weight: 600; min-width: 36px; text-align: right; }
+
+.meta { font-size: 0.72rem; color: #555; letter-spacing: 1px; }
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 20px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 8px 48px rgba(0,0,0,0.6);
+}
+
+.modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #2a2a2a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.modal-title { font-size: 1rem; font-weight: 600; color: #f0f0f0; }
+.modal-close {
+  background: none; border: none;
+  font-size: 1.3rem; color: #555;
+  cursor: pointer; line-height: 1; padding: 4px;
+}
+.modal-close:hover { color: #ccc; }
+
+.modal-desc {
+  padding: 10px 24px;
+  font-size: 0.78rem;
+  color: #555;
+  line-height: 1.6;
+  background: #111;
+  border-bottom: 1px solid #2a2a2a;
+  flex-shrink: 0;
+}
+.modal-desc code {
+  background: #2a2a2a;
+  color: #f0c040;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+.modal-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 12px 24px;
+  border-bottom: 1px solid #2a2a2a;
+  flex-shrink: 0;
+}
+.modal-tab {
+  padding: 5px 14px;
+  border-radius: 99px;
+  border: 1.5px solid #333;
+  background: transparent;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+}
+.modal-tab.active { background: #f0c040; color: #000; border-color: #f0c040; }
+
+.table-wrap {
+  overflow-y: auto;
+  flex: 1;
+  padding: 0 24px 16px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 12px; }
+th {
+  text-align: left;
+  padding: 8px 6px;
+  color: #555;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-bottom: 1px solid #2a2a2a;
+  white-space: nowrap;
+}
+td { padding: 5px 4px; border-bottom: 1px solid #222; vertical-align: top; }
+td textarea {
+  width: 100%;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: #ddd;
+  background: transparent;
+  resize: vertical;
+  min-height: 32px;
+  transition: border 0.15s, background 0.15s;
+}
+td textarea:focus { outline: none; border-color: #444; background: #222; }
+.del-btn {
+  background: none; border: none;
+  color: #444; font-size: 1rem;
+  cursor: pointer; padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+.del-btn:hover { color: #e05a2b; background: #2a1a15; }
+
+.modal-footer {
+  padding: 14px 24px;
+  border-top: 1px solid #2a2a2a;
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.modal-btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 1.5px solid #333;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: #222;
+  color: #aaa;
+}
+.modal-btn:hover { background: #2a2a2a; color: #fff; }
+.modal-btn.save { background: #f0c040; color: #000; border-color: #f0c040; margin-left: auto; }
+.modal-btn.save:hover { background: #f5d060; }
+</style>
+</head>
+<body>
+
+<h1>Real US English</h1>
+
+<div class="tabs">
+  <button class="tab active" onclick="setLevel(1)">Lv 1</button>
+  <button class="tab" onclick="setLevel(2)">Lv 2</button>
+  <button class="tab" onclick="setLevel(3)">Lv 3</button>
+  <button class="tab" onclick="setLevel(4)">Lv 4</button>
+</div>
+
+<div class="card" id="card" onclick="toggleTranslation()">
+  <div>
+    <div class="lv-tag" id="lvTag">Lv 1</div>
+    <div class="sentence" id="sentence">Loading...</div>
+    <div class="translation" id="translation"></div>
+  </div>
+  <div class="hint" id="hint">タップして日本語訳を表示</div>
+</div>
+
+<div class="controls">
+  <button class="btn" onclick="prev()">← 前へ</button>
+  <button class="btn speak" id="speakBtn" onclick="toggleSpeak()">🔊 読み上げ開始</button>
+  <button class="btn" onclick="nextManual()">次へ →</button>
+</div>
+
+<div class="speed-row">
+  <label>SPEED</label>
+  <input type="range" id="speedSlider" min="0.5" max="3.0" step="0.1" value="0.9" oninput="updateSpeed(this)">
+  <span class="speed-val" id="speedVal">0.9x</span>
+</div>
+
+<div class="controls">
+  <div class="meta" id="meta" style="flex:1;display:flex;align-items:center;">1 / —</div>
+  <span id="cloudStatus" style="font-size:0.7rem;color:#555;margin-right:8px;"></span>
+  <button class="btn edit-btn" onclick="openModal()">✏️ リスト編集</button>
+</div>
+
+<!-- CSVインポート用隠しinput -->
+<input type="file" id="csvInput" accept=".csv" style="display:none" onchange="importCSV(event)">
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="overlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">フレーズリスト編集</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-desc">
+      各セルを直接クリックして編集できます。行の追加・削除も可能です。<br>
+      <code>保存して閉じる</code> を押すと反映されます。
+    </div>
+    <div class="modal-tabs" id="modalTabs">
+      <button class="modal-tab active" onclick="switchModalLevel(1)">Lv 1</button>
+      <button class="modal-tab" onclick="switchModalLevel(2)">Lv 2</button>
+      <button class="modal-tab" onclick="switchModalLevel(3)">Lv 3</button>
+      <button class="modal-tab" onclick="switchModalLevel(4)">Lv 4</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:42%">例文 (example)</th>
+            <th style="width:30%">日本語訳 (meaning)</th>
+            <th style="width:23%">フレーズ (phrase)</th>
+            <th style="width:5%"></th>
+          </tr>
+        </thead>
+        <tbody id="editTbody"></tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn" onclick="addRow()">＋ 行を追加</button>
+      <button class="modal-btn" onclick="document.getElementById('csvInput').click()">📂 CSVインポート</button>
+      <button class="modal-btn" onclick="exportCSV()">📤 CSVエクスポート</button>
+      <button class="modal-btn save" onclick="saveAndClose()">💾 保存して閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let DATA = [
+  {lv:1,phrase:"I'm on it.",meaning:"やってます／対応中です",example:"Can you fix this? — I'm on it."},
+  {lv:1,phrase:"Sounds like a plan.",meaning:"いいですね、そうしましょう",example:"Let's meet at 3. — Sounds like a plan."},
+  {lv:1,phrase:"Let's touch base on this later.",meaning:"後でこれについて連絡取り合いましょう",example:"Let's touch base on this later."},
+  {lv:1,phrase:"Can you loop me in on that email?",meaning:"そのメール、私も共有してもらえますか？",example:"Can you loop me in on that email?"},
+  {lv:1,phrase:"I'll ping you when I'm done.",meaning:"終わったら連絡します",example:"I'll ping you when I'm done."},
+  {lv:1,phrase:"What's the ETA on the report?",meaning:"レポートはいつ頃できますか？",example:"What's the ETA on the report?"},
+  {lv:1,phrase:"We're good to go.",meaning:"準備OKです",example:"Everything's set. We're good to go."},
+  {lv:1,phrase:"That works for me.",meaning:"私は大丈夫です",example:"Tuesday at 2? — That works for me."},
+  {lv:1,phrase:"I'll reach out to the vendor.",meaning:"ベンダーに連絡します",example:"I'll reach out to the vendor."},
+  {lv:1,phrase:"Can you cover for me?",meaning:"代わりに対応してもらえますか？",example:"I have a conflict. Can you cover for me?"},
+  {lv:1,phrase:"Let's sync up before the meeting.",meaning:"会議前に情報を合わせましょう",example:"Let's sync up before the meeting."},
+  {lv:1,phrase:"I'm swamped right now.",meaning:"今めちゃくちゃ忙しいです",example:"I'm swamped right now, can we talk later?"},
+  {lv:1,phrase:"Bear with me.",meaning:"もう少し待ってください",example:"Bear with me, I'm pulling up the file."},
+  {lv:1,phrase:"My bad.",meaning:"私のミスです",example:"Oh, my bad, I sent the wrong file."},
+  {lv:1,phrase:"No worries.",meaning:"大丈夫ですよ",example:"Sorry for the delay. — No worries."},
+  {lv:1,phrase:"You're all set.",meaning:"準備完了ですよ",example:"Your account is ready. You're all set."},
+  {lv:1,phrase:"I'm tied up until noon.",meaning:"正午まで手が離せません",example:"I'm tied up until noon."},
+  {lv:1,phrase:"Can we push this to Thursday?",meaning:"木曜に変更できますか？",example:"Can we push this to Thursday?"},
+  {lv:1,phrase:"I'll take a stab at it.",meaning:"とりあえずやってみます",example:"Not sure, but I'll take a stab at it."},
+  {lv:1,phrase:"That totally slipped my mind.",meaning:"すっかり忘れていました",example:"Sorry, that totally slipped my mind."},
+  {lv:1,phrase:"Let me pull that up on my screen.",meaning:"画面で確認します",example:"Let me pull that up on my screen."},
+  {lv:1,phrase:"I'm drawing a blank.",meaning:"思い出せません",example:"His name? I'm drawing a blank."},
+  {lv:1,phrase:"We're on the same page.",meaning:"認識が合っています",example:"Good, we're on the same page."},
+  {lv:1,phrase:"That's on me.",meaning:"それは私の責任です",example:"The mistake was mine. That's on me."},
+  {lv:1,phrase:"Give me a heads-up before you send it.",meaning:"送る前に事前に教えてください",example:"Give me a heads-up before you send it."},
+  {lv:1,phrase:"Fair enough.",meaning:"まあそうですね／納得です",example:"I need another day. — Fair enough."},
+  {lv:1,phrase:"Long story short, the deal fell through.",meaning:"手短に言うと、契約が流れました",example:"Long story short, the deal fell through."},
+  {lv:1,phrase:"What's the holdup on the approval?",meaning:"承認が止まっているのはなぜですか？",example:"What's the holdup on the approval?"},
+  {lv:1,phrase:"I'm all ears.",meaning:"聞いています、どうぞ",example:"Go ahead, I'm all ears."},
+  {lv:1,phrase:"Let's not overthink this.",meaning:"考えすぎないようにしましょう",example:"It's simple. Let's not overthink this."},
+  {lv:1,phrase:"I could use some help with this.",meaning:"これで少し助けてもらえると助かります",example:"I could use some help with this spreadsheet."},
+  {lv:1,phrase:"Hang tight.",meaning:"少し待っていてください",example:"Hang tight, I'll be back in 5."},
+  {lv:1,phrase:"To be fair, the instructions were unclear.",meaning:"公平に言うと、説明が不明確でした",example:"To be fair, the instructions were unclear."},
+  {lv:1,phrase:"I'll own that mistake.",meaning:"そのミスは私の責任として引き受けます",example:"I'll own that mistake."},
+  {lv:1,phrase:"I reviewed it — that checks out.",meaning:"確認しました。辻褄が合っています",example:"I reviewed it — that checks out."},
+  {lv:1,phrase:"I'm good, thanks.",meaning:"大丈夫です、ありがとう",example:"Want more coffee? — I'm good, thanks."},
+  {lv:1,phrase:"Can you ballpark the cost?",meaning:"コストの大まかな数字を教えてもらえますか？",example:"Can you ballpark the cost?"},
+  {lv:1,phrase:"I'll shoot you a message after the call.",meaning:"電話の後にメッセージ送ります",example:"I'll shoot you a message after the call."},
+  {lv:1,phrase:"As far as I can tell, everything looks fine.",meaning:"私が見る限り、問題なさそうです",example:"As far as I can tell, everything looks fine."},
+  {lv:1,phrase:"Either way, we need to decide by Friday.",meaning:"どちらにしても、金曜までに決める必要があります",example:"Either way, we need to decide by Friday."},
+  {lv:1,phrase:"At this point, I'd say we move forward.",meaning:"この時点では、進めていいと思います",example:"At this point, I'd say we move forward."},
+  {lv:1,phrase:"In the meantime, let's keep working.",meaning:"それまでの間、作業を続けましょう",example:"In the meantime, let's keep working."},
+  {lv:1,phrase:"On my end, everything is ready.",meaning:"私の側では準備できています",example:"On my end, everything is ready."},
+  {lv:1,phrase:"Heads up — the client changed the date.",meaning:"注意：クライアントが日程を変更しました",example:"Heads up — the client changed the date."},
+  {lv:1,phrase:"For what it's worth, I think it's a good idea.",meaning:"参考までに、良いアイデアだと思います",example:"For what it's worth, I think it's a good idea."},
+  {lv:1,phrase:"Off the top of my head, I'd say around $500.",meaning:"ぱっと思いつくと、500ドルくらいです",example:"Off the top of my head, I'd say around $500."},
+  {lv:1,phrase:"At the end of the day, results matter.",meaning:"結局のところ、結果が大事です",example:"At the end of the day, results matter."},
+  {lv:1,phrase:"That being said, let's try our best.",meaning:"そうは言っても、最善を尽くしましょう",example:"That being said, let's try our best."},
+  {lv:1,phrase:"To be honest, I'm not sure this will work.",meaning:"正直言うと、うまくいくか自信がありません",example:"To be honest, I'm not sure this will work."},
+  {lv:2,phrase:"I want to push back on that estimate.",meaning:"その見積もりに反論したいのですが",example:"I want to push back on that estimate."},
+  {lv:2,phrase:"Let's not get bogged down in the details.",meaning:"細かいことにこだわりすぎないようにしましょう",example:"Let's not get bogged down in the details."},
+  {lv:2,phrase:"What's your gut feeling on this?",meaning:"これについて直感的にどう思いますか？",example:"What's your gut feeling on this approach?"},
+  {lv:2,phrase:"I'm not sold on this solution yet.",meaning:"このソリューションにはまだ納得していません",example:"I'm not sold on this solution yet."},
+  {lv:2,phrase:"Let's table that for now and move on.",meaning:"それは今は後回しにして先に進みましょう",example:"Let's table that for now and move on."},
+  {lv:2,phrase:"That's a slippery slope.",meaning:"それは危険な方向性ですね",example:"If we do that, that's a slippery slope."},
+  {lv:2,phrase:"Let's cut to the chase.",meaning:"本題に入りましょう",example:"We're short on time, let's cut to the chase."},
+  {lv:2,phrase:"I'll defer to you on this one.",meaning:"これはあなたの判断に任せます",example:"I'll defer to you on this one."},
+  {lv:2,phrase:"Finishing by Monday? That's a stretch.",meaning:"月曜までに終わらせる？それは少し無理があります",example:"Finishing by Monday? That's a stretch."},
+  {lv:2,phrase:"I see where you're going with this, but...",meaning:"言いたいことはわかりますが…",example:"I see where you're going with this, but the cost is too high."},
+  {lv:2,phrase:"Let's not reinvent the wheel.",meaning:"車輪の再発明はやめましょう",example:"We have a template. Let's not reinvent the wheel."},
+  {lv:2,phrase:"Before I commit, what's the ask here?",meaning:"約束する前に、何をお願いしたいのですか？",example:"Before I commit, what's the ask here?"},
+  {lv:2,phrase:"I'm on the fence about the new process.",meaning:"新しいプロセスについては迷っています",example:"I'm on the fence about the new process."},
+  {lv:2,phrase:"Convincing leadership? That's a hard sell.",meaning:"経営陣を説得する？それは難しいですね",example:"Convincing leadership? That's a hard sell."},
+  {lv:2,phrase:"On scope creep, where do we draw the line?",meaning:"スコープの拡大について、どこで線引きしますか？",example:"On scope creep, where do we draw the line?"},
+  {lv:2,phrase:"We need to get buy-in from the CFO.",meaning:"CFOの同意を取り付ける必要があります",example:"We need to get buy-in from the CFO."},
+  {lv:2,phrase:"What does success look like for this project?",meaning:"このプロジェクトの成功とはどういう状態ですか？",example:"What does success look like for this project?"},
+  {lv:2,phrase:"Good question — let me take that offline.",meaning:"良い質問です、後で個別に話しましょう",example:"Good question — let me take that offline."},
+  {lv:2,phrase:"Let's get ahead of this before it escalates.",meaning:"問題が大きくなる前に先手を打ちましょう",example:"Let's get ahead of this before it escalates."},
+  {lv:2,phrase:"Yes, that's already on our radar.",meaning:"はい、それはすでに把握しています",example:"Yes, that's already on our radar."},
+  {lv:2,phrase:"We need to move the needle on sales.",meaning:"売上を前進させる必要があります",example:"We need to move the needle on sales."},
+  {lv:2,phrase:"Before we decide, what are we optimizing for?",meaning:"決める前に、何を優先していますか？",example:"Before we decide, what are we optimizing for?"},
+  {lv:2,phrase:"I want to level with you about the risks.",meaning:"リスクについて率直に話したいのですが",example:"I want to level with you about the risks."},
+  {lv:2,phrase:"The requirements keep changing — it's a moving target.",meaning:"要件が変わり続けています",example:"The requirements keep changing — it's a moving target."},
+  {lv:2,phrase:"It's not perfect, but let's run with it.",meaning:"完璧じゃないけど、そのままGOしましょう",example:"It's not perfect, but let's run with it."},
+  {lv:2,phrase:"The results are off — we need to course-correct.",meaning:"結果がずれています、方向修正が必要です",example:"The results are off — we need to course-correct."},
+  {lv:2,phrase:"In terms of budget, we're over by 10%.",meaning:"予算に関しては、10%オーバーしています",example:"In terms of budget, we're over by 10%."},
+  {lv:2,phrase:"When it comes to deadlines, he's very strict.",meaning:"締め切りのことになると、彼はとても厳格です",example:"When it comes to deadlines, he's very strict."},
+  {lv:2,phrase:"With that in mind, let's revise the plan.",meaning:"それを踏まえて、計画を修正しましょう",example:"With that in mind, let's revise the plan."},
+  {lv:2,phrase:"Given that we're short-staffed, this is risky.",meaning:"人手不足を考えると、これはリスクがあります",example:"Given that we're short-staffed, this is risky."},
+  {lv:2,phrase:"Assuming the client approves, we can start Monday.",meaning:"クライアントが承認すれば、月曜に始められます",example:"Assuming the client approves, we can start Monday."},
+  {lv:2,phrase:"Regardless of the outcome, we did good work.",meaning:"結果にかかわらず、良い仕事ができました",example:"Regardless of the outcome, we did good work."},
+  {lv:2,phrase:"On top of that, the vendor is delayed.",meaning:"それに加えて、ベンダーも遅れています",example:"On top of that, the vendor is delayed."},
+  {lv:2,phrase:"To be clear, this is not a final decision.",meaning:"明確にしておくと、これは最終決定ではありません",example:"To be clear, this is not a final decision."},
+  {lv:2,phrase:"More importantly, the client hasn't approved yet.",meaning:"より重要なことに、クライアントがまだ承認していません",example:"More importantly, the client hasn't approved yet."},
+  {lv:2,phrase:"If anything, we should slow down.",meaning:"むしろ、ペースを落とすべきです",example:"If anything, we should slow down."},
+  {lv:2,phrase:"In any case, we need a backup plan.",meaning:"いずれにしても、バックアッププランが必要です",example:"In any case, we need a backup plan."},
+  {lv:2,phrase:"All things considered, this was a success.",meaning:"全体的に考えると、これは成功でした",example:"All things considered, this was a success."},
+  {lv:2,phrase:"To put it bluntly, the numbers don't add up.",meaning:"はっきり言うと、数字が合いません",example:"To put it bluntly, the numbers don't add up."},
+  {lv:2,phrase:"Between you and me, the timeline is unrealistic.",meaning:"ここだけの話、スケジュールが非現実的です",example:"Between you and me, the timeline is unrealistic."},
+  {lv:2,phrase:"Not to mention the cost, the timing is bad too.",meaning:"コストは言うまでもなく、タイミングも悪いです",example:"Not to mention the cost, the timing is bad too."},
+  {lv:2,phrase:"With all that said, I recommend we wait.",meaning:"そういったことを踏まえると、待つことをお勧めします",example:"With all that said, I recommend we wait."},
+  {lv:2,phrase:"That said, let's give it a shot.",meaning:"そうは言っても、やってみましょう",example:"That said, let's give it a shot."},
+  {lv:3,phrase:"Let me frame this before we dive in.",meaning:"詳細に入る前に整理してお伝えします",example:"Let me frame this before we dive in."},
+  {lv:3,phrase:"The way I see it, we have two real options.",meaning:"私の見方では、実質的に二つの選択肢があります",example:"The way I see it, we have two real options."},
+  {lv:3,phrase:"I want to be upfront about the risks involved.",meaning:"関係するリスクについて率直にお伝えします",example:"I want to be upfront about the risks involved."},
+  {lv:3,phrase:"The real question is whether we can scale this.",meaning:"本当の問題は、これを拡大できるかどうかです",example:"The real question is whether we can scale this."},
+  {lv:3,phrase:"That's a fair pushback. Let me address that.",meaning:"それは妥当な反論ですね。対応します",example:"That's a fair pushback. Let me address that."},
+  {lv:3,phrase:"I'd caution against rushing this decision.",meaning:"この決断を急ぐことには慎重になるべきだと思います",example:"I'd caution against rushing this decision."},
+  {lv:3,phrase:"Before we proceed, what's the underlying assumption?",meaning:"進める前に、根本的な前提は何ですか？",example:"Before we proceed, what's the underlying assumption?"},
+  {lv:3,phrase:"The idea looks good, but let's pressure-test it.",meaning:"アイデアは良さそうですが、厳しく検証しましょう",example:"The idea looks good, but let's pressure-test it."},
+  {lv:3,phrase:"There's a real risk of scope creep here.",meaning:"ここにはスコープが広がる現実的なリスクがあります",example:"There's a real risk of scope creep here."},
+  {lv:3,phrase:"What's driving the delay is the approval process.",meaning:"遅延の原因は承認プロセスです",example:"What's driving the delay is the approval process."},
+  {lv:3,phrase:"This plan is contingent on budget approval.",meaning:"このプランは予算承認次第です",example:"This plan is contingent on budget approval."},
+  {lv:3,phrase:"I hear you, but the data tells a different story.",meaning:"おっしゃることはわかりますが、データは違うことを示しています",example:"I hear you, but the data tells a different story."},
+  {lv:3,phrase:"I think we're solving for the wrong problem.",meaning:"間違った問題を解決しようとしていると思います",example:"Step back — I think we're solving for the wrong problem."},
+  {lv:3,phrase:"I want to challenge the assumption that cost is fixed.",meaning:"コストが固定という前提に異議を唱えたいのですが",example:"I want to challenge the assumption that cost is fixed."},
+  {lv:3,phrase:"There's a trade-off between speed and quality.",meaning:"スピードと品質のトレードオフがあります",example:"There's a trade-off between speed and quality."},
+  {lv:3,phrase:"Before we debate tactics, what's the north star?",meaning:"戦術を議論する前に、最終目標は何ですか？",example:"Before we debate tactics, what's the north star?"},
+  {lv:3,phrase:"I'm going to be direct — this plan won't work.",meaning:"率直に言います、このプランはうまくいきません",example:"I'm going to be direct — this plan won't work."},
+  {lv:3,phrase:"Hold on — we're talking about two different things.",meaning:"ちょっと待って、私たちは別のことを話しています",example:"Hold on — we're talking about two different things."},
+  {lv:3,phrase:"Let's not confuse activity with results.",meaning:"活動と結果を混同しないようにしましょう",example:"Let's not confuse activity with results."},
+  {lv:3,phrase:"Be careful — this sets a precedent.",meaning:"注意してください、これは前例になります",example:"Be careful — this sets a precedent."},
+  {lv:3,phrase:"I think we're not aligned on the priorities.",meaning:"優先順位について認識がずれていると思います",example:"I think we're not aligned on the priorities."},
+  {lv:3,phrase:"To bring this full circle, the key issue is trust.",meaning:"最初の話に戻りますが、核心は信頼です",example:"To bring this full circle, the key issue is trust."},
+  {lv:3,phrase:"Let's get granular on the cost breakdown.",meaning:"コストの内訳を細かく見ていきましょう",example:"Let's get granular on the cost breakdown."},
+  {lv:3,phrase:"In hindsight, we should have flagged this earlier.",meaning:"振り返ると、もっと早く指摘すべきでした",example:"In hindsight, we should have flagged this earlier."},
+  {lv:3,phrase:"To that end, I've put together a proposal.",meaning:"その目的のために、提案書をまとめました",example:"To that end, I've put together a proposal."},
+  {lv:3,phrase:"In light of recent results, we need to pivot.",meaning:"最近の結果を踏まえると、方向転換が必要です",example:"In light of recent results, we need to pivot."},
+  {lv:3,phrase:"Against that backdrop, our strategy makes sense.",meaning:"そのような背景のもとで、私たちの戦略は理にかなっています",example:"Against that backdrop, our strategy makes sense."},
+  {lv:3,phrase:"As opposed to last quarter, we're now ahead.",meaning:"前四半期とは対照的に、今は先行しています",example:"As opposed to last quarter, we're now ahead."},
+  {lv:3,phrase:"With the caveat that this is early data...",meaning:"これが初期データという但し書き付きで…",example:"With the caveat that this is early data, the results look promising."},
+  {lv:3,phrase:"Suffice it to say, the launch did not go well.",meaning:"一言で言えば、ローンチはうまくいきませんでした",example:"Suffice it to say, the launch did not go well."},
+  {lv:3,phrase:"On balance, the benefits outweigh the risks.",meaning:"総合的に判断すると、メリットがリスクを上回ります",example:"On balance, the benefits outweigh the risks."},
+  {lv:3,phrase:"It stands to reason that better data leads to better decisions.",meaning:"良いデータが良い決断につながるのは当然です",example:"It stands to reason that better data leads to better decisions."},
+  {lv:4,phrase:"The crux of the matter is who owns the decision.",meaning:"問題の核心は、誰が意思決定権を持つかです",example:"The crux of the matter is who owns the decision."},
+  {lv:4,phrase:"We're conflating correlation with causation.",meaning:"相関と因果関係を混同しています",example:"We're conflating correlation with causation."},
+  {lv:4,phrase:"Before I disagree, let me steelman that argument.",meaning:"反論する前に、その議論を最大限に尊重して考えます",example:"Before I disagree, let me steelman that argument."},
+  {lv:4,phrase:"Let me address the elephant in the room.",meaning:"皆が避けている問題に触れたいと思います",example:"Let me address the elephant in the room — it's the budget."},
+  {lv:4,phrase:"This entire plan is predicated on stable demand.",meaning:"このプラン全体は需要が安定していることを前提としています",example:"This entire plan is predicated on stable demand."},
+  {lv:4,phrase:"The implications of this decision are far-reaching.",meaning:"この決断の影響は非常に広範囲に及びます",example:"The implications of this decision are far-reaching."},
+  {lv:4,phrase:"There's an inherent tension between innovation and control.",meaning:"イノベーションとコントロールの間には本質的な緊張があります",example:"There's an inherent tension between innovation and control."},
+  {lv:4,phrase:"We need to reconcile speed with accuracy.",meaning:"スピードと正確さを整合させる必要があります",example:"We need to reconcile speed with accuracy."},
+  {lv:4,phrase:"Let me make a distinction between risk and uncertainty.",meaning:"リスクと不確実性を区別したいのですが",example:"Let me make a distinction between risk and uncertainty."},
+  {lv:4,phrase:"That's a sweeping generalization.",meaning:"それは過度な一般化です",example:"All vendors are unreliable? That's a sweeping generalization."},
+  {lv:4,phrase:"Let's not mistake busyness for productivity.",meaning:"忙しさと生産性を混同しないようにしましょう",example:"Let's not mistake busyness for productivity."},
+  {lv:4,phrase:"Before we go further, I want to surface some assumptions.",meaning:"進める前に、いくつかの前提を明らかにしたいです",example:"Before we go further, I want to surface some assumptions."},
+  {lv:4,phrase:"Let me reframe the question entirely.",meaning:"質問を完全に再定義させてください",example:"Let me reframe the question entirely."},
+  {lv:4,phrase:"The underlying issue is a lack of clear ownership.",meaning:"根底にある問題は、明確なオーナーシップの欠如です",example:"The underlying issue is a lack of clear ownership."},
+  {lv:4,phrase:"I'd be remiss not to mention the compliance risk.",meaning:"コンプライアンスリスクに触れないのは不誠実になります",example:"I'd be remiss not to mention the compliance risk."},
+  {lv:4,phrase:"This calls for a more nuanced approach.",meaning:"これはより細やかなアプローチが必要です",example:"It's not black and white — this calls for a nuanced approach."},
+  {lv:4,phrase:"I want to probe deeper into the root cause.",meaning:"根本原因をもっと深く掘り下げたいのですが",example:"I want to probe deeper into the root cause."},
+  {lv:4,phrase:"To draw an analogy, this is like building on sand.",meaning:"例えて言えば、これは砂の上に建てるようなものです",example:"To draw an analogy, this is like building on sand."},
+  {lv:4,phrase:"With all due respect, that analysis is flawed.",meaning:"大変恐縮ながら、その分析には欠陥があります",example:"With all due respect, that analysis is flawed."},
+  {lv:4,phrase:"We should be cognizant of the regulatory landscape.",meaning:"規制環境を認識しておく必要があります",example:"We should be cognizant of the regulatory landscape."},
+  {lv:4,phrase:"Before we close, let me crystallize the key points.",meaning:"終わる前に、重要なポイントを明確にまとめます",example:"Before we close, let me crystallize the key points."},
+  {lv:4,phrase:"In the absence of clear data, we should hold off.",meaning:"明確なデータがない場合は、待つべきです",example:"In the absence of clear data, we should hold off."},
+  {lv:4,phrase:"Speed was prioritized to the detriment of quality.",meaning:"品質を犠牲にしてスピードが優先されました",example:"Speed was prioritized to the detriment of quality."},
+  {lv:4,phrase:"This is concerning, not least because of legal exposure.",meaning:"これは懸念されます、とりわけ法的リスクの観点で",example:"This is concerning, not least because of legal exposure."},
+  {lv:4,phrase:"By virtue of his role, he has final authority.",meaning:"彼の役割ゆえに、最終権限を持っています",example:"By virtue of his role, he has final authority."},
+  {lv:4,phrase:"On the premise that demand holds, we can scale.",meaning:"需要が維持されるという前提のもとで、拡大できます",example:"On the premise that demand holds, we can scale."},
+  {lv:4,phrase:"In the final analysis, it comes down to execution.",meaning:"最終的には、実行力次第です",example:"In the final analysis, it comes down to execution."},
+  {lv:4,phrase:"With the benefit of hindsight, we moved too fast.",meaning:"今から振り返ると、動くのが早すぎました",example:"With the benefit of hindsight, we moved too fast."},
+  {lv:4,phrase:"All else being equal, option A is preferable.",meaning:"他の条件が同じであれば、選択肢Aが好ましいです",example:"All else being equal, option A is preferable."},
+  {lv:4,phrase:"At face value, the proposal looks reasonable.",meaning:"額面通りに見ると、提案は妥当に見えます",example:"At face value, the proposal looks reasonable."},
+  {lv:4,phrase:"In practice, this rarely works as planned.",meaning:"実際には、これは計画通りにうまくいくことはほとんどありません",example:"In practice, this rarely works as planned."},
+  {lv:4,phrase:"To put a finer point on it, the gap is structural.",meaning:"より正確に言うと、そのギャップは構造的なものです",example:"To put a finer point on it, the gap is structural."},
+  {lv:4,phrase:"Broadly speaking, the strategy is sound.",meaning:"大まかに言うと、その戦略は堅実です",example:"Broadly speaking, the strategy is sound."},
+  {lv:4,phrase:"Strictly speaking, that's not within our scope.",meaning:"厳密に言うと、それは私たちのスコープ内ではありません",example:"Strictly speaking, that's not within our scope."},
+  {lv:4,phrase:"It goes without saying that trust is essential.",meaning:"信頼が不可欠なのは言うまでもありません",example:"It goes without saying that trust is essential."},
+];
+
+let currentLevel = 1;
+let deck = [];
+let idx = 0;
+let shown = true;
+let rate = 0.9;
+let isPlaying = false;
+
+function shuffle(a) {
+  const b=[...a];
+  for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}
+  return b;
+}
+
+function setLevel(lv) {
+  stopSpeak();
+  currentLevel = lv;
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',i===lv-1));
+  deck = shuffle(DATA.filter(d=>d.lv===lv));
+  idx = 0; shown = true;
+  render();
+}
+
+function render() {
+  if(!deck.length) return;
+  const p = deck[idx];
+  document.getElementById('lvTag').textContent = 'Lv ' + p.lv;
+  document.getElementById('sentence').textContent = p.example;
+  document.getElementById('translation').textContent = p.meaning;
+  document.getElementById('translation').classList.toggle('show', shown);
+  document.getElementById('hint').textContent = 'タップで訳を隠す / 再表示';
+  document.getElementById('meta').textContent = (idx+1) + ' / ' + deck.length + '　Lv' + currentLevel;
+}
+
+function toggleTranslation() { shown=!shown; render(); }
+
+function nextCard() {
+  idx = (idx+1) % deck.length;
+  if(idx===0) deck = shuffle([...deck]);
+  shown = true;
+  render();
+}
+
+function nextManual() { stopSpeak(); nextCard(); }
+
+function prev() { stopSpeak(); idx=(idx-1+deck.length)%deck.length; shown=true; render(); }
+
+// ── 連続読み上げ ──
+function toggleSpeak() {
+  isPlaying ? stopSpeak() : startSpeak();
+}
+
+function startSpeak() {
+  isPlaying = true;
+  updateBtn();
+  speakCurrent();
+}
+
+function stopSpeak() {
+  isPlaying = false;
+  window.speechSynthesis.cancel();
+  updateBtn();
+}
+
+let speakSession = 0;
+
+async function speakCurrent() {
+  if(!isPlaying) return;
+  const session = ++speakSession;
+  const text = deck[idx].example;
+
+  function goNext() {
+    if(!isPlaying || speakSession !== session) return;
+    nextCard(); render(); speakCurrent();
+  }
+
+  try {
+    // ── ブラウザ標準TTS ──
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = rate;
+    u.onend = () => setTimeout(goNext, 700);
+    u.onerror = () => setTimeout(goNext, 700);
+    window.speechSynthesis.speak(u);
+  } catch(e) {
+    console.warn('TTS error:', e);
+    if(speakSession === session) setTimeout(goNext, 1000);
+  }
+}
+
+function updateBtn() {
+  const btn = document.getElementById('speakBtn');
+  btn.classList.toggle('playing', isPlaying);
+  btn.textContent = isPlaying ? '⏹ 停止' : '🔊 読み上げ開始';
+}
+
+function updateSpeed(el) {
+  rate = parseFloat(el.value);
+  document.getElementById('speedVal').textContent = rate.toFixed(1) + 'x';
+}
+
+// ── MODAL ──
+let modalLevel = 1;
+
+function openModal() {
+  stopSpeak();
+  modalLevel = currentLevel;
+  document.querySelectorAll('.modal-tab').forEach((b,i)=>b.classList.toggle('active',i===modalLevel-1));
+  renderTable();
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+function overlayClick(e) { if(e.target===document.getElementById('modalOverlay')) closeModal(); }
+
+function switchModalLevel(lv) {
+  modalLevel = lv;
+  document.querySelectorAll('.modal-tab').forEach((b,i)=>b.classList.toggle('active',i===lv-1));
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('editTbody');
+  tbody.innerHTML = '';
+  // インデックスを保持するために一時IDをセット
+  DATA.forEach((p, gi) => { p._gi = gi; });
+  DATA.filter(d=>d.lv===modalLevel).forEach(p => {
+    const gi = p._gi;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><textarea rows="2" oninput="DATA[${gi}].example=this.value">${esc(p.example)}</textarea></td>
+      <td><textarea rows="2" oninput="DATA[${gi}].meaning=this.value">${esc(p.meaning)}</textarea></td>
+      <td><textarea rows="2" oninput="DATA[${gi}].phrase=this.value">${esc(p.phrase)}</textarea></td>
+      <td><button class="del-btn" onclick="deleteRow(${gi})">🗑</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function deleteRow(gi) {
+  DATA.splice(gi, 1);
+  renderTable();
+}
+
+function addRow() {
+  DATA.push({lv:modalLevel, phrase:'', meaning:'', example:''});
+  renderTable();
+  document.querySelector('.table-wrap').scrollTop = 99999;
+}
+
+function saveAndClose() {
+  DATA = DATA.filter(d=>d.example.trim()||d.phrase.trim());
+  closeModal();
+  deck = shuffle(DATA.filter(d=>d.lv===currentLevel));
+  if(!deck.length) deck=[{lv:currentLevel,phrase:'(empty)',meaning:'フレーズがありません',example:'No phrases in this level.'}];
+  idx = Math.min(idx, deck.length-1);
+  shown = true;
+  render();
+  saveToCloud();
+}
+
+// ── クラウド保存 ──
+const CLOUD_KEY = 'english-repeater-data-v1';
+
+async function saveToCloud() {
+  const status = document.getElementById('cloudStatus');
+  // Puter非対応時はローカル保存のみ
+  if(!window.PUTER_AVAILABLE || typeof puter === 'undefined') {
+    try {
+      localStorage.setItem(CLOUD_KEY, JSON.stringify(DATA));
+      status.textContent = '💾 ローカル保存';
+      setTimeout(() => status.textContent = '', 3000);
+    } catch(e) {
+      status.textContent = '⚠️ 保存失敗';
+      setTimeout(() => status.textContent = '', 3000);
+    }
+    return;
+  }
+  try {
+    status.textContent = '☁️ 保存中...';
+    await puter.kv.set(CLOUD_KEY, JSON.stringify(DATA));
+    status.textContent = '✅ 保存済み';
+    setTimeout(() => status.textContent = '', 3000);
+  } catch(e) {
+    console.warn('Cloud save error:', e);
+    status.textContent = '⚠️ 保存失敗';
+    setTimeout(() => status.textContent = '', 3000);
+  }
+}
+
+// ── クラウド読み込み ──
+async function loadFromCloud() {
+  const status = document.getElementById('cloudStatus');
+  // Puter非対応時はローカルから読み込み
+  if(!window.PUTER_AVAILABLE || typeof puter === 'undefined') {
+    try {
+      const val = localStorage.getItem(CLOUD_KEY);
+      if(val) {
+        const loaded = JSON.parse(val);
+        if(Array.isArray(loaded) && loaded.length > 0) DATA = loaded;
+      }
+    } catch(e) { console.warn('Local load error:', e); }
+    setLevel(currentLevel);
+    return;
+  }
+  try {
+    status.textContent = '☁️ 読み込み中...';
+    const val = await puter.kv.get(CLOUD_KEY);
+    if(val) {
+      const loaded = JSON.parse(val);
+      if(Array.isArray(loaded) && loaded.length > 0) {
+        DATA = loaded;
+        status.textContent = '✅ クラウドから読み込み完了';
+      } else {
+        status.textContent = '📝 デフォルトデータを使用';
+      }
+    } else {
+      status.textContent = '📝 デフォルトデータを使用';
+    }
+    setTimeout(() => status.textContent = '', 3000);
+  } catch(e) {
+    console.warn('Cloud load error:', e);
+    status.textContent = '⚠️ オフライン（デフォルト使用）';
+    setTimeout(() => status.textContent = '', 3000);
+  }
+  setLevel(currentLevel);
+}
+
+// ── CSVインポート ──
+// CSVフォーマット: lv,example,meaning,phrase
+function importCSV(event) {
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = e.target.result;
+    const lines = text.split('\n').filter(l => l.trim());
+    const imported = [];
+    // ヘッダー行をスキップ（1行目がlv,example...の場合）
+    const startIdx = lines[0].toLowerCase().includes('lv') ? 1 : 0;
+    for(let i = startIdx; i < lines.length; i++) {
+      const cols = parseCSVLine(lines[i]);
+      if(cols.length >= 3) {
+        const lv = parseInt(cols[0]) || 1;
+        const example = cols[1].trim();
+        const meaning = cols[2].trim();
+        const phrase = cols[3] ? cols[3].trim() : '';
+        if(example) imported.push({lv, example, meaning, phrase});
+      }
+    }
+    if(imported.length > 0) {
+      DATA = imported;
+      renderTable();
+      const status = document.getElementById('cloudStatus');
+      status.textContent = `📂 ${imported.length}件インポート完了`;
+      setTimeout(() => status.textContent = '', 3000);
+    } else {
+      alert('CSVの読み込みに失敗しました。\n形式: lv,example,meaning,phrase');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = '';
+  let inQuote = false;
+  for(let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if(ch === '"') {
+      inQuote = !inQuote;
+    } else if(ch === ',' && !inQuote) {
+      result.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+// ── CSVエクスポート ──
+// 現在表示中のモーダルLvのみエクスポート。選択範囲は modalLevel を参照。
+// 全件エクスポートしたい場合は確認ダイアログで「すべて」を選べるようにする。
+function exportCSV() {
+  const scope = confirm(
+    `エクスポート範囲を選択してください\n\n` +
+    `[OK] すべてのレベル（全${DATA.length}件）\n` +
+    `[キャンセル] 現在のレベル Lv${modalLevel} のみ`
+  );
+  const rows = scope ? DATA : DATA.filter(r => r.lv === modalLevel);
+
+  // CSVエスケープ：ダブルクォート/カンマ/改行を含む場合は""で囲む
+  const esc = (s) => {
+    s = String(s == null ? '' : s);
+    if(s.indexOf('"') !== -1 || s.indexOf(',') !== -1 || s.indexOf('\n') !== -1) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  };
+
+  const header = 'lv,example,meaning,phrase';
+  const body = rows.map(r => [r.lv, esc(r.example), esc(r.meaning), esc(r.phrase)].join(',')).join('\n');
+  // BOM付きでExcelの文字化け回避
+  const csv = '\uFEFF' + header + '\n' + body;
+
+  const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const now = new Date();
+  const ts = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+  const fname = scope ? `english-repeater_all_${ts}.csv` : `english-repeater_lv${modalLevel}_${ts}.csv`;
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  const status = document.getElementById('cloudStatus');
+  status.textContent = `📤 ${rows.length}件エクスポート`;
+  setTimeout(() => status.textContent = '', 3000);
+}
+
+document.addEventListener('keydown', e => {
+  if(document.getElementById('modalOverlay').classList.contains('open')) return;
+  if(e.key==='ArrowRight'){ if(isPlaying){nextCard();render();speakCurrent();}else{nextManual();} }
+  else if(e.key==='ArrowLeft') prev();
+  else if(e.key===' '){ e.preventDefault(); toggleTranslation(); }
+  else if(e.key==='Enter') toggleSpeak();
+});
+
+// 起動時：クラウドからデータ読み込み
+loadFromCloud();
+</script>
+</body>
+</html>
